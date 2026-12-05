@@ -1,0 +1,32 @@
+require('dotenv').config({ quiet: true })
+
+const express = require('express')
+const mongoose = require('mongoose')
+
+const app = express()
+const PORT = process.env.PORT || 3000
+
+app.use(express.json())
+
+// Rutas principales de la API
+app.use('/productos', require('./routes/productoRoutes'))
+app.use('/auth', require('./routes/authRoutes'))
+
+// Ruta para direcciones que no existen
+app.use((req, res) => {
+  res.status(404).json({ mensaje: 'Ruta no encontrada' })
+})
+
+// Conexión a MongoDB y arranque del servidor
+mongoose
+  .connect(process.env.MONGODB_URI)
+  .then(() => {
+    console.log('Conectado exitosamente a MongoDB')
+    app.listen(PORT, () => {
+      console.log(`Servidor escuchando en http://localhost:${PORT}`)
+    })
+  })
+  .catch((error) => {
+    console.error('Error al conectar a MongoDB:', error.message)
+  })
+
