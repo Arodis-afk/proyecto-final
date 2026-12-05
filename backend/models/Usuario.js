@@ -16,6 +16,12 @@ const usuarioSchema = new mongoose.Schema({
   password: {
     type: String,
     required: true
+  },
+  // Rol del usuario: define qué rutas puede usar
+  rol: {
+    type: String,
+    enum: ['cliente', 'admin'],
+    default: 'cliente'
   }
 }, { timestamps: true })
 

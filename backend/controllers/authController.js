@@ -2,10 +2,10 @@ const Usuario = require('../models/Usuario')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 
-// Registrar un usuario nuevo
+// Registrar un usuario nuevo (siempre como cliente)
 const registrar = async (req, res) => {
   try {
-    const { nombre, email, password } = req.body
+    const { nombre, email, password } = req.body || {}
 
     if (!nombre || !email || !password) {
       return res.status(400).json({ mensaje: 'Nombre, email y password son obligatorios' })
@@ -31,7 +31,8 @@ const registrar = async (req, res) => {
       usuario: {
         _id: nuevoUsuario._id,
         nombre: nuevoUsuario.nombre,
-        email: nuevoUsuario.email
+        email: nuevoUsuario.email,
+        rol: nuevoUsuario.rol
       }
     })
   } catch (error) {
@@ -46,7 +47,7 @@ const registrar = async (req, res) => {
 // Iniciar sesión y generar un token JWT
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body
+    const { email, password } = req.body || {}
 
     if (!email || !password) {
       return res.status(400).json({ mensaje: 'Email y password son obligatorios' })
@@ -68,8 +69,9 @@ const login = async (req, res) => {
       return res.status(500).json({ mensaje: 'Falta configurar JWT_SECRET en .env' })
     }
 
+    // El token incluye el id y el rol del usuario
     const token = jwt.sign(
-      { id: usuario._id },
+      { id: usuario._id, rol: usuario.rol },
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     )
@@ -80,7 +82,8 @@ const login = async (req, res) => {
       usuario: {
         _id: usuario._id,
         nombre: usuario.nombre,
-        email: usuario.email
+        email: usuario.email,
+        rol: usuario.rol
       }
     })
   } catch (error) {

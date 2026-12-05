@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crear cuenta</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header id="nav"></header>
+  <main class="tarjeta-form">
+    <h1>Crear cuenta</h1>
+    <p class="sub">Regístrate como cliente para comprar.</p>
+    <form id="form-registro" novalidate>
+      <label for="nombre">Nombre</label>
+      <input id="nombre" type="text" autocomplete="name">
+      <p class="campo-error" id="error-nombre"></p>
+      <label for="email">Correo</label>
+      <input id="email" type="email" autocomplete="email">
+      <p class="campo-error" id="error-email"></p>
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" autocomplete="new-password">
+      <p class="campo-error" id="error-password"></p>
+      <label for="confirmar">Repite la contraseña</label>
+      <input id="confirmar" type="password" autocomplete="new-password">
+      <p class="campo-error" id="error-confirmar"></p>
+      <button class="btn btn-bloque" id="btn-enviar" type="submit">Crear cuenta</button>
+    </form>
+    <div id="mensaje" class="mensaje oculto" role="alert"></div>
+    <p>¿Ya tienes cuenta? <a href="login.html">Inicia sesión</a></p>
+  </main>
+  <script src="js/auth.js"></script>
+  <script>
+    if (obtenerToken()) window.location.href = 'index.html'
+
+    const form = document.getElementById('form-registro')
+    const mensaje = document.getElementById('mensaje')
+    const boton = document.getElementById('btn-enviar')
+
+    const marcarError = (campo, texto) => {
+      document.getElementById('error-' + campo).textContent = texto
+      document.getElementById(campo).classList.toggle('invalido', Boolean(texto))
+      return Boolean(texto)
+    }
+
+    form.addEventListener('submit', async (evento) => {
+      evento.preventDefault()
+      mensaje.classList.add('oculto')
+      const nombre = document.getElementById('nombre').value.trim()
+      const email = document.getElementById('email').value.trim()
+      const password = document.getElementById('password').value
+      const confirmar = document.getElementById('confirmar').value
+
+      const errores = [
+        marcarError('nombre', !nombre ? 'Escribe tu nombre' : ''),
+        marcarError('email', !email ? 'Escribe tu correo' : !/^\S+@\S+\.\S+$/.test(email) ? 'El correo no es válido' : ''),
+        marcarError('password', password.length < 6 ? 'Usa al menos 6 caracteres' : ''),
+        marcarError('confirmar', confirmar !== password ? 'Las contraseñas no coinciden' : '')
+      ]
+      if (errores.some(Boolean)) return
+
+      boton.disabled = true
+      const { ok, status, data } = await apiFetch('/auth/registro', { method: 'POST', body: { nombre, email, password } })
+      boton.disabled = false
+
+      mensaje.className = 'mensaje ' + (ok ? 'ok' : 'error')
+      if (!ok) {
+        mensaje.textContent = status === 409 ? 'Ese correo ya está registrado. Inicia sesión.' : (data.mensaje || 'No se pudo crear la cuenta')
+        return
+      }
+      mensaje.textContent = 'Cuenta creada. Te llevamos al inicio de sesión...'
+      setTimeout(() => { window.location.href = 'login.html' }, 1200)
+    })
+  </script>
+</body>
+</html>

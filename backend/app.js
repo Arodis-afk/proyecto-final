@@ -1,11 +1,14 @@
 require('dotenv').config({ quiet: true })
 
 const express = require('express')
+const cors = require('cors')
 const mongoose = require('mongoose')
 
 const app = express()
 const PORT = process.env.PORT || 3000
 
+// Permite que el frontend (otro puerto) llame a la API
+app.use(cors())
 app.use(express.json())
 
 // Rutas principales de la API
@@ -29,4 +32,3 @@ mongoose
   .catch((error) => {
     console.error('Error al conectar a MongoDB:', error.message)
   })
-

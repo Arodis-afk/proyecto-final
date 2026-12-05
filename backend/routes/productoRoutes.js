@@ -9,15 +9,15 @@ const {
   eliminarProducto
 } = require('../controllers/productoController')
 
-const verificarToken = require('../middlewares/auth')
+const { verificarToken, soloAdmin } = require('../middlewares/auth')
 
 // Consultas públicas
 router.get('/', obtenerProductos)
 router.get('/:id', obtenerProducto)
 
-// Operaciones protegidas: requieren un JWT válido
-router.post('/', verificarToken, crearProducto)
-router.put('/:id', verificarToken, actualizarProducto)
-router.delete('/:id', verificarToken, eliminarProducto)
+// Operaciones de administración: token válido y rol admin
+router.post('/', verificarToken, soloAdmin, crearProducto)
+router.put('/:id', verificarToken, soloAdmin, actualizarProducto)
+router.delete('/:id', verificarToken, soloAdmin, eliminarProducto)
 
 module.exports = router

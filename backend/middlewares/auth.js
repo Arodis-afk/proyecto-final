@@ -23,4 +23,12 @@ const verificarToken = (req, res, next) => {
   }
 }
 
-module.exports = verificarToken
+// Permite el paso solo si el usuario autenticado es administrador
+const soloAdmin = (req, res, next) => {
+  if (!req.usuario || req.usuario.rol !== 'admin') {
+    return res.status(403).json({ mensaje: 'Acceso solo para administradores' })
+  }
+  next()
+}
+
+module.exports = { verificarToken, soloAdmin }

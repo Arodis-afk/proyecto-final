@@ -1,0 +1,21 @@
+@host = http://localhost:3000
+
+### Registrar un cliente
+POST {{host}}/auth/registro
+Content-Type: application/json
+
+{ "nombre": "Cliente Prueba", "email": "cliente@prueba.com", "password": "clave123" }
+
+### Login (guarda el token)
+# @name login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "cliente@prueba.com", "password": "clave123" }
+
+### Crear producto como cliente (debe dar 403)
+POST {{host}}/productos
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{ "nombre": "Mouse", "descripcion": "Mouse optico", "precio": 850 }
