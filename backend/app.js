@@ -1,5 +1,6 @@
 require('dotenv').config({ quiet: true })
 
+const path = require('path')
 const express = require('express')
 const cors = require('cors')
 const mongoose = require('mongoose')
@@ -10,6 +11,9 @@ const PORT = process.env.PORT || 3000
 // Permite que el frontend (otro puerto) llame a la API
 app.use(cors())
 app.use(express.json())
+
+// Permite ver las fotos desde el navegador
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 
 // Rutas principales de la API
 app.use('/productos', require('./routes/productoRoutes'))
