@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Producto | Tienda en línea</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    .volver { display: inline-block; margin-bottom: 16px; }
+    .vacio { color: #5a6878; padding: 24px 0; }
+    .detalle { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; background: #fff; border: 1px solid var(--borde); border-radius: var(--radio); padding: 24px; }
+    .detalle .foto { width: 100%; height: 360px; object-fit: cover; border-radius: var(--radio); background: #eef2f7; display: flex; align-items: center; justify-content: center; color: #8a97a8; }
+    .detalle h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    .detalle .categoria { color: #5a6878; text-transform: capitalize; margin: 0 0 16px; }
+    .detalle .precio { font-size: 1.6rem; font-weight: 700; margin: 0 0 8px; }
+    .detalle .stock { color: #5a6878; margin: 0 0 16px; }
+    .detalle .descripcion { white-space: pre-line; margin: 0 0 24px; }
+    @media (max-width: 720px) { .detalle { grid-template-columns: 1fr; } .detalle .foto { height: 240px; } }
+  </style>
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="contenedor">
+    <a class="volver" href="index.html">← Volver al catálogo</a>
+
+    <div id="mensaje" class="mensaje oculto" role="alert"></div>
+
+    <div id="contenido">
+      <p class="vacio">Cargando producto...</p>
+    </div>
+  </main>
+
+  <script src="js/auth.js"></script>
+  <script>
+    const contenido = document.getElementById('contenido')
+    const mensaje = document.getElementById('mensaje')
+    const idProducto = new URLSearchParams(window.location.search).get('id')
+
+    // Evita que el texto de la base de datos rompa el HTML
+    const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c])
+
+    const formatearPrecio = (precio) =>
+      'RD$ ' + Number(precio).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+    const mostrarMensaje = (texto, tipo = 'error') => {
+      mensaje.textContent = texto
+      mensaje.className = 'mensaje ' + tipo
+      if (tipo === 'ok') setTimeout(() => mensaje.classList.add('oculto'), 2500)
+    }
+
+    const agregarAlCarrito = (producto) => {
+      const carrito = JSON.parse(localStorage.getItem('carrito') || '[]')
+      const existente = carrito.find((item) => item.productoId === producto._id)
+      const cantidadActual = existente ? existente.cantidad : 0
+
+      if (cantidadActual + 1 > producto.stock) {
+        mostrarMensaje(`Solo hay ${producto.stock} unidad(es) de ${producto.nombre}`)
+        return
+      }
+
+      if (existente) {
+        existente.cantidad += 1
+      } else {
+        carrito.push({
+          productoId: producto._id,
+          nombre: producto.nombre,
+          precio: producto.precio,
+          imagen: producto.imagen || '',
+          cantidad: 1
+        })
+      }
+
+      localStorage.setItem('carrito', JSON.stringify(carrito))
+      mostrarMensaje(`${producto.nombre} se agregó al carrito`, 'ok')
+    }
+
+    const mostrarProducto = (producto) => {
+      const agotado = producto.stock === 0
+      const foto = producto.imagen
+        ? `<img class="foto" src="${API_URL}${escapar(producto.imagen)}" alt="${escapar(producto.nombre)}">`
+        : '<div class="foto">Sin foto</div>'
+
+      contenido.innerHTML = `
+        <section class="detalle">
+          ${foto}
+          <div>
+            <h1>${escapar(producto.nombre)}</h1>
+            <p class="categoria">${escapar(producto.categoria)}</p>
+            <p class="precio">${formatearPrecio(producto.precio)}</p>
+            <p class="stock">${agotado ? 'Agotado' : 'Disponibles: ' + producto.stock}</p>
+            <p class="descripcion">${escapar(producto.descripcion)}</p>
+            <button class="btn" id="btn-agregar" ${agotado ? 'disabled' : ''}>
+              ${agotado ? 'Agotado' : 'Agregar al carrito'}
+            </button>
+          </div>
+        </section>`
+
+      document.getElementById('btn-agregar').addEventListener('click', () => agregarAlCarrito(producto))
+    }
+
+    const cargarProducto = async () => {
+      if (!idProducto) {
+        contenido.innerHTML = '<p class="vacio">No se indicó ningún producto.</p>'
+        return
+      }
+
+      const { ok, data } = await apiFetch('/productos/' + encodeURIComponent(idProducto))
+
+      if (!ok) {
+        contenido.innerHTML = `<p class="vacio">${escapar(data.mensaje || 'No se pudo cargar el producto')}</p>`
+        return
+      }
+
+      document.title = data.nombre + ' | Tienda en línea'
+      mostrarProducto(data)
+    }
+
+    cargarProducto()
+  </script>
+</body>
+</html>
