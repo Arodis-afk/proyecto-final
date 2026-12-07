@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo | Tienda en línea</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    .barra-filtros { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .barra-filtros input, .barra-filtros select { width: auto; flex: 1 1 220px; }
+    .contador { color: #5a6878; margin: 0 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+    .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; display: flex; flex-direction: column; }
+    .tarjeta .foto { width: 100%; height: 180px; object-fit: cover; background: #eef2f7; display: flex; align-items: center; justify-content: center; color: #8a97a8; font-size: .9rem; }
+    .tarjeta .cuerpo { padding: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .tarjeta h2 { font-size: 1.05rem; margin: 0; }
+    .tarjeta h2 a { color: var(--tinta); text-decoration: none; }
+    .tarjeta h2 a:hover { text-decoration: underline; }
+    .tarjeta .precio { font-weight: 700; font-size: 1.1rem; }
+    .tarjeta .stock { color: #5a6878; font-size: .9rem; }
+    .tarjeta .btn { margin-top: auto; }
+    .vacio { color: #5a6878; padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="contenedor">
+    <h1>Catálogo</h1>
+
+    <div id="mensaje" class="mensaje oculto" role="alert"></div>
+
+    <div class="barra-filtros">
+      <input id="buscar" type="search" placeholder="Buscar por nombre...">
+      <select id="categoria">
+        <option value="">Todas las categorías</option>
+      </select>
+    </div>
+
+    <p class="contador" id="contador"></p>
+    <div id="lista" class="grid"></div>
+  </main>
+
+  <script src="js/auth.js"></script>
+  <script>
+    const lista = document.getElementById('lista')
+    const contador = document.getElementById('contador')
+    const mensaje = document.getElementById('mensaje')
+    const inputBuscar = document.getElementById('buscar')
+    const selectCategoria = document.getElementById('categoria')
+
+    let productosActuales = []
+    let categoriasCargadas = false
+    let temporizador = null
+
+    // Evita que el texto de la base de datos rompa el HTML
+    const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c])
+
+    const formatearPrecio = (precio) =>
+      'RD$ ' + Number(precio).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+    const mostrarMensaje = (texto, tipo = 'error') => {
+      mensaje.textContent = texto
+      mensaje.className = 'mensaje ' + tipo
+      if (tipo === 'ok') setTimeout(() => mensaje.classList.add('oculto'), 2500)
+    }
+
+    const agregarAlCarrito = (producto) => {
+      const carrito = JSON.parse(localStorage.getItem('carrito') || '[]')
+      const existente = carrito.find((item) => item.productoId === producto._id)
+      const cantidadActual = existente ? existente.cantidad : 0
+
+      if (cantidadActual + 1 > producto.stock) {
+        mostrarMensaje(`Solo hay ${producto.stock} unidad(es) de ${producto.nombre}`)
+        return
+      }
+
+      if (existente) {
+        existente.cantidad += 1
+      } else {
+        carrito.push({
+          productoId: producto._id,
+          nombre: producto.nombre,
+          precio: producto.precio,
+          imagen: producto.imagen || '',
+          cantidad: 1
+        })
+      }
+
+      localStorage.setItem('carrito', JSON.stringify(carrito))
+      mostrarMensaje(`${producto.nombre} se agregó al carrito`, 'ok')
+    }
+
+    const tarjeta = (producto) => {
+      const agotado = producto.stock === 0
+      const foto = producto.imagen
+        ? `<img class="foto" src="${API_URL}${escapar(producto.imagen)}" alt="${escapar(producto.nombre)}">`
+        : '<div class="foto">Sin foto</div>'
+
+      return `
+        <article class="tarjeta">
+          ${foto}
+          <div class="cuerpo">
+            <h2><a href="producto.html?id=${producto._id}">${escapar(producto.nombre)}</a></h2>
+            <span class="precio">${formatearPrecio(producto.precio)}</span>
+            <span class="stock">${agotado ? 'Agotado' : 'Disponibles: ' + producto.stock}</span>
+            <button class="btn" data-id="${producto._id}" ${agotado ? 'disabled' : ''}>
+              ${agotado ? 'Agotado' : 'Agregar al carrito'}
+            </button>
+          </div>
+        </article>`
+    }
+
+    const llenarCategorias = (productos) => {
+      const categorias = [...new Set(productos.map((p) => p.categoria))].sort()
+      selectCategoria.innerHTML = '<option value="">Todas las categorías</option>' +
+        categorias.map((c) => `<option value="${escapar(c)}">${escapar(c.charAt(0).toUpperCase() + c.slice(1))}</option>`).join('')
+      categoriasCargadas = true
+    }
+
+    const cargarProductos = async () => {
+      lista.innerHTML = '<p class="vacio">Cargando productos...</p>'
+
+      const buscar = inputBuscar.value.trim()
+      const categoria = selectCategoria.value
+      const params = new URLSearchParams()
+      if (buscar) params.set('buscar', buscar)
+      if (categoria) params.set('categoria', categoria)
+      const query = params.toString() ? '?' + params.toString() : ''
+
+      const { ok, data } = await apiFetch('/productos' + query)
+
+      if (!ok) {
+        lista.innerHTML = ''
+        mostrarMensaje(data.mensaje || 'No se pudieron cargar los productos')
+        return
+      }
+
+      // Las categorias se llenan una sola vez, con la lista completa sin filtros
+      if (!categoriasCargadas && !buscar && !categoria) llenarCategorias(data)
+
+      productosActuales = data
+      contador.textContent = `${data.length} producto(s)`
+      lista.innerHTML = data.length
+        ? data.map(tarjeta).join('')
+        : '<p class="vacio">No hay productos que coincidan con tu búsqueda.</p>'
+    }
+
+    // Un clic en "Agregar al carrito" de cualquier tarjeta
+    lista.addEventListener('click', (evento) => {
+      const boton = evento.target.closest('button[data-id]')
+      if (!boton) return
+      const producto = productosActuales.find((p) => p._id === boton.dataset.id)
+      if (producto) agregarAlCarrito(producto)
+    })
+
+    // Buscar mientras se escribe, esperando 300 ms para no saturar el servidor
+    inputBuscar.addEventListener('input', () => {
+      clearTimeout(temporizador)
+      temporizador = setTimeout(cargarProductos, 300)
+    })
+
+    selectCategoria.addEventListener('change', cargarProductos)
+
+    cargarProductos()
+  </script>
+</body>
+</html>
