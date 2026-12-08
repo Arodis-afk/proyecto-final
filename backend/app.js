@@ -18,7 +18,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 // Rutas principales de la API
 app.use('/productos', require('./routes/productoRoutes'))
 app.use('/auth', require('./routes/authRoutes'))
-
+app.use('/pedidos', require('./routes/pedidoRoutes'))
 // Ruta para direcciones que no existen
 app.use((req, res) => {
   res.status(404).json({ mensaje: 'Ruta no encontrada' })
