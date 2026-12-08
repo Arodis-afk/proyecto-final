@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de administración</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    .seccion { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 20px; margin-bottom: 24px; }
+    .seccion h2 { margin: 0 0 12px; font-size: 1.3rem; }
+    .tabla-scroll { overflow-x: auto; }
+    table.tabla { width: 100%; border-collapse: collapse; }
+    table.tabla th, table.tabla td { text-align: left; padding: 10px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+    table.tabla th { background: var(--papel); font-size: .9rem; }
+    .miniatura { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--borde); background: var(--papel); }
+    .sin-foto { display: inline-block; width: 56px; height: 56px; line-height: 56px; text-align: center; font-size: .7rem; color: #5a6878; border: 1px dashed var(--borde); border-radius: 6px; }
+    .vacio { color: #5a6878; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <header id="nav"></header>
+  <main class="contenedor">
+    <h1>Panel de administración</h1>
+
+    <section class="seccion" id="seccion-productos">
+      <h2>Productos</h2>
+      <div id="mensaje-productos" class="mensaje oculto" role="alert"></div>
+      <div class="tabla-scroll">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Foto</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th>Precio</th>
+              <th>Stock</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-productos"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/auth.js"></script>
+  <script>
+    // Solo el admin puede ver esta pantalla (el backend tambien protege las rutas)
+    requerirAdmin()
+
+    const tablaProductos = document.getElementById('tabla-productos')
+    const mensajeProductos = document.getElementById('mensaje-productos')
+
+    // Evita que un nombre con simbolos raros rompa la pagina
+    const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ))
+
+    const urlImagen = (imagen) => {
+      if (!imagen) return ''
+      return /^https?:\/\//.test(imagen) ? imagen : API_URL + '/' + imagen.replace(/^\//, '')
+    }
+
+    const mostrarMensaje = (elemento, texto, tipo) => {
+      elemento.textContent = texto
+      elemento.className = 'mensaje ' + tipo
+    }
+
+    const dibujarProductos = (productos) => {
+      if (productos.length === 0) {
+        tablaProductos.innerHTML = '<tr><td colspan="5" class="vacio">No hay productos todavía.</td></tr>'
+        return
+      }
+      tablaProductos.innerHTML = productos.map((p) => `
+        <tr>
+          <td>${p.imagen
+            ? `<img class="miniatura" src="${escapar(urlImagen(p.imagen))}" alt="Foto de ${escapar(p.nombre)}" onerror="this.style.visibility='hidden'">`
+            : '<span class="sin-foto">Sin foto</span>'}</td>
+          <td>${escapar(p.nombre)}</td>
+          <td>${escapar(p.categoria || '—')}</td>
+          <td>RD$ ${Number(p.precio).toLocaleString('es-DO')}</td>
+          <td>${p.stock ?? '—'}</td>
+        </tr>
+      `).join('')
+    }
+
+    const cargarProductos = async () => {
+      const { ok, data } = await apiFetch('/productos')
+      if (!ok) {
+        mostrarMensaje(mensajeProductos, data.mensaje || 'No se pudieron cargar los productos', 'error')
+        return
+      }
+      mensajeProductos.className = 'mensaje oculto'
+      // Acepta una lista directa o un objeto con la lista adentro
+      const lista = Array.isArray(data) ? data : (data.productos || [])
+      dibujarProductos(lista)
+    }
+
+    cargarProductos()
+  </script>
+</body>
+</html>
