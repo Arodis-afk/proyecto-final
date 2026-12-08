@@ -15,12 +15,58 @@
     .miniatura { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--borde); background: var(--papel); }
     .sin-foto { display: inline-block; width: 56px; height: 56px; line-height: 56px; text-align: center; font-size: .7rem; color: #5a6878; border: 1px dashed var(--borde); border-radius: 6px; }
     .vacio { color: #5a6878; padding: 12px 0; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    .grid-form .completo { grid-column: 1 / -1; }
+    .acciones-form { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    .acciones-tabla { display: flex; gap: 8px; }
+    .acciones-tabla .btn { padding: 6px 12px; font-size: .9rem; }
+    .ayuda { font-size: .85rem; color: #5a6878; margin: 4px 0 0; }
+    @media (max-width: 640px) { .grid-form { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <header id="nav"></header>
   <main class="contenedor">
     <h1>Panel de administración</h1>
+
+    <section class="seccion" id="seccion-form">
+      <h2 id="titulo-form">Nuevo producto</h2>
+      <form id="form-producto" novalidate>
+        <input type="hidden" id="producto-id">
+        <div class="grid-form">
+          <div>
+            <label for="nombre">Nombre</label>
+            <input id="nombre" type="text">
+          </div>
+          <div>
+            <label for="categoria">Categoría</label>
+            <input id="categoria" type="text" placeholder="accesorios, audio...">
+          </div>
+          <div class="completo">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" rows="3"></textarea>
+          </div>
+          <div>
+            <label for="precio">Precio</label>
+            <input id="precio" type="number" min="0.01" step="0.01">
+          </div>
+          <div>
+            <label for="stock">Stock</label>
+            <input id="stock" type="number" min="0" step="1">
+          </div>
+          <div class="completo">
+            <label for="imagen">Foto del producto</label>
+            <input id="imagen" type="file" accept="image/*">
+            <p class="ayuda" id="ayuda-imagen">Obligatoria al crear un producto.</p>
+          </div>
+        </div>
+        <div id="mensaje-form" class="mensaje oculto" role="alert"></div>
+        <div class="acciones-form">
+          <button class="btn" id="btn-guardar" type="submit">Crear producto</button>
+          <button class="btn btn-secundario oculto" id="btn-cancelar" type="button">Cancelar edición</button>
+        </div>
+      </form>
+    </section>
 
     <section class="seccion" id="seccion-productos">
       <h2>Productos</h2>
@@ -34,6 +80,7 @@
               <th>Categoría</th>
               <th>Precio</th>
               <th>Stock</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody id="tabla-productos"></tbody>
@@ -49,6 +96,15 @@
 
     const tablaProductos = document.getElementById('tabla-productos')
     const mensajeProductos = document.getElementById('mensaje-productos')
+    const mensajeForm = document.getElementById('mensaje-form')
+    const form = document.getElementById('form-producto')
+    const campoId = document.getElementById('producto-id')
+    const tituloForm = document.getElementById('titulo-form')
+    const btnGuardar = document.getElementById('btn-guardar')
+    const btnCancelar = document.getElementById('btn-cancelar')
+    const ayudaImagen = document.getElementById('ayuda-imagen')
+
+    let productos = []
 
     // Evita que un nombre con simbolos raros rompa la pagina
     const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => (
@@ -65,9 +121,9 @@
       elemento.className = 'mensaje ' + tipo
     }
 
-    const dibujarProductos = (productos) => {
+    const dibujarProductos = () => {
       if (productos.length === 0) {
-        tablaProductos.innerHTML = '<tr><td colspan="5" class="vacio">No hay productos todavía.</td></tr>'
+        tablaProductos.innerHTML = '<tr><td colspan="6" class="vacio">No hay productos todavía.</td></tr>'
         return
       }
       tablaProductos.innerHTML = productos.map((p) => `
@@ -79,6 +135,12 @@
           <td>${escapar(p.categoria || '—')}</td>
           <td>RD$ ${Number(p.precio).toLocaleString('es-DO')}</td>
           <td>${p.stock ?? '—'}</td>
+          <td>
+            <div class="acciones-tabla">
+              <button class="btn btn-secundario" data-accion="editar" data-id="${escapar(p._id)}">Editar</button>
+              <button class="btn btn-peligro" data-accion="eliminar" data-id="${escapar(p._id)}">Eliminar</button>
+            </div>
+          </td>
         </tr>
       `).join('')
     }
@@ -91,9 +153,115 @@
       }
       mensajeProductos.className = 'mensaje oculto'
       // Acepta una lista directa o un objeto con la lista adentro
-      const lista = Array.isArray(data) ? data : (data.productos || [])
-      dibujarProductos(lista)
+      productos = Array.isArray(data) ? data : (data.productos || [])
+      dibujarProductos()
     }
+
+    // Deja el formulario listo para crear un producto nuevo
+    const limpiarFormulario = () => {
+      form.reset()
+      campoId.value = ''
+      tituloForm.textContent = 'Nuevo producto'
+      btnGuardar.textContent = 'Crear producto'
+      ayudaImagen.textContent = 'Obligatoria al crear un producto.'
+      btnCancelar.classList.add('oculto')
+      mensajeForm.className = 'mensaje oculto'
+    }
+
+    // Carga un producto en el formulario para editarlo
+    const empezarEdicion = (id) => {
+      const p = productos.find((item) => item._id === id)
+      if (!p) return
+      campoId.value = p._id
+      document.getElementById('nombre').value = p.nombre || ''
+      document.getElementById('categoria').value = p.categoria || ''
+      document.getElementById('descripcion').value = p.descripcion || ''
+      document.getElementById('precio').value = p.precio ?? ''
+      document.getElementById('stock').value = p.stock ?? ''
+      document.getElementById('imagen').value = ''
+      tituloForm.textContent = 'Editar producto'
+      btnGuardar.textContent = 'Guardar cambios'
+      ayudaImagen.textContent = 'Opcional: solo elige una foto si quieres cambiarla.'
+      btnCancelar.classList.remove('oculto')
+      mensajeForm.className = 'mensaje oculto'
+      document.getElementById('seccion-form').scrollIntoView({ behavior: 'smooth' })
+    }
+
+    const eliminarProducto = async (id) => {
+      const p = productos.find((item) => item._id === id)
+      if (!p) return
+      if (!confirm('¿Eliminar "' + p.nombre + '"? Esta acción no se puede deshacer.')) return
+      const { ok, data } = await apiFetch('/productos/' + id, { method: 'DELETE' })
+      if (!ok) {
+        mostrarMensaje(mensajeProductos, data.mensaje || 'No se pudo eliminar el producto', 'error')
+        return
+      }
+      if (campoId.value === id) limpiarFormulario()
+      mostrarMensaje(mensajeProductos, 'Producto eliminado', 'ok')
+      await cargarProductos()
+      mostrarMensaje(mensajeProductos, 'Producto eliminado', 'ok')
+    }
+
+    // Botones Editar y Eliminar de la tabla
+    tablaProductos.addEventListener('click', (evento) => {
+      const boton = evento.target.closest('button[data-accion]')
+      if (!boton) return
+      if (boton.dataset.accion === 'editar') empezarEdicion(boton.dataset.id)
+      if (boton.dataset.accion === 'eliminar') eliminarProducto(boton.dataset.id)
+    })
+
+    btnCancelar.addEventListener('click', limpiarFormulario)
+
+    form.addEventListener('submit', async (evento) => {
+      evento.preventDefault()
+      mensajeForm.className = 'mensaje oculto'
+
+      const id = campoId.value
+      const nombre = document.getElementById('nombre').value.trim()
+      const categoria = document.getElementById('categoria').value.trim()
+      const descripcion = document.getElementById('descripcion').value.trim()
+      const precio = Number(document.getElementById('precio').value)
+      const stockTexto = document.getElementById('stock').value
+      const stock = Number(stockTexto)
+      const archivo = document.getElementById('imagen').files[0]
+
+      // Validaciones
+      let error = ''
+      if (!nombre) error = 'Escribe el nombre del producto'
+      else if (!descripcion) error = 'Escribe la descripción'
+      else if (!categoria) error = 'Escribe la categoría'
+      else if (!(precio > 0)) error = 'El precio debe ser mayor que 0'
+      else if (stockTexto === '' || !Number.isInteger(stock) || stock < 0) error = 'El stock debe ser un número entero, 0 o mayor'
+      else if (!id && !archivo) error = 'Elige una foto para el producto'
+      if (error) {
+        mostrarMensaje(mensajeForm, error, 'error')
+        return
+      }
+
+      // FormData permite enviar la foto junto con los datos
+      const datos = new FormData()
+      datos.append('nombre', nombre)
+      datos.append('descripcion', descripcion)
+      datos.append('categoria', categoria)
+      datos.append('precio', precio)
+      datos.append('stock', stock)
+      if (archivo) datos.append('imagen', archivo)
+
+      btnGuardar.disabled = true
+      const { ok, data } = id
+        ? await apiFetch('/productos/' + id, { method: 'PUT', body: datos })
+        : await apiFetch('/productos', { method: 'POST', body: datos })
+      btnGuardar.disabled = false
+
+      if (!ok) {
+        mostrarMensaje(mensajeForm, data.mensaje || 'No se pudo guardar el producto', 'error')
+        return
+      }
+      const textoOk = id ? 'Producto actualizado' : 'Producto creado'
+      limpiarFormulario()
+      mostrarMensaje(mensajeForm, textoOk, 'ok')
+      await cargarProductos()
+    })
 
     cargarProductos()
   </script>
