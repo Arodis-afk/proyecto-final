@@ -21,6 +21,8 @@
     .acciones-tabla { display: flex; gap: 8px; }
     .acciones-tabla .btn { padding: 6px 12px; font-size: .9rem; }
     .ayuda { font-size: .85rem; color: #5a6878; margin: 4px 0 0; }
+    .estado-select { width: auto; padding: 6px 8px; }
+    .lista-items { margin: 0; padding-left: 18px; font-size: .9rem; }
     @media (max-width: 640px) { .grid-form { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -87,6 +89,25 @@
         </table>
       </div>
     </section>
+
+    <section class="seccion" id="seccion-pedidos">
+      <h2>Pedidos</h2>
+      <div id="mensaje-pedidos" class="mensaje oculto" role="alert"></div>
+      <div class="tabla-scroll">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Cliente</th>
+              <th>Productos</th>
+              <th>Total</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-pedidos"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script src="js/auth.js"></script>
@@ -121,6 +142,7 @@
       elemento.className = 'mensaje ' + tipo
     }
 
+    // ---------- Productos ----------
     const dibujarProductos = () => {
       if (productos.length === 0) {
         tablaProductos.innerHTML = '<tr><td colspan="6" class="vacio">No hay productos todavía.</td></tr>'
@@ -197,7 +219,6 @@
         return
       }
       if (campoId.value === id) limpiarFormulario()
-      mostrarMensaje(mensajeProductos, 'Producto eliminado', 'ok')
       await cargarProductos()
       mostrarMensaje(mensajeProductos, 'Producto eliminado', 'ok')
     }
@@ -263,7 +284,74 @@
       await cargarProductos()
     })
 
+    // ---------- Pedidos ----------
+    const tablaPedidos = document.getElementById('tabla-pedidos')
+    const mensajePedidos = document.getElementById('mensaje-pedidos')
+    const ESTADOS = ['pendiente', 'enviado', 'entregado']
+
+    const dibujarPedidos = (pedidos) => {
+      if (pedidos.length === 0) {
+        tablaPedidos.innerHTML = '<tr><td colspan="5" class="vacio">Todavía no hay pedidos.</td></tr>'
+        return
+      }
+      tablaPedidos.innerHTML = pedidos.map((p) => {
+        // El cliente puede venir como objeto (con nombre y correo) o solo como id
+        const cliente = p.usuario && typeof p.usuario === 'object'
+          ? escapar(p.usuario.nombre) + '<br><small>' + escapar(p.usuario.email) + '</small>'
+          : escapar(p.usuario || '—')
+        const items = (p.items || [])
+          .map((i) => '<li>' + escapar(i.nombre) + ' × ' + escapar(i.cantidad) + '</li>')
+          .join('')
+        const opciones = ESTADOS
+          .map((e) => '<option value="' + e + '"' + (e === p.estado ? ' selected' : '') + '>' + e + '</option>')
+          .join('')
+        return `
+          <tr>
+            <td>${escapar(new Date(p.fecha).toLocaleString('es-DO'))}</td>
+            <td>${cliente}</td>
+            <td><ul class="lista-items">${items}</ul></td>
+            <td>RD$ ${Number(p.total).toLocaleString('es-DO')}</td>
+            <td>
+              <select class="estado-select" data-id="${escapar(p._id)}" data-anterior="${escapar(p.estado)}">${opciones}</select>
+            </td>
+          </tr>
+        `
+      }).join('')
+    }
+
+    const cargarPedidos = async () => {
+      const { ok, data } = await apiFetch('/pedidos')
+      if (!ok) {
+        mostrarMensaje(mensajePedidos, data.mensaje || 'No se pudieron cargar los pedidos', 'error')
+        tablaPedidos.innerHTML = ''
+        return
+      }
+      mensajePedidos.className = 'mensaje oculto'
+      const lista = Array.isArray(data) ? data : (data.pedidos || [])
+      dibujarPedidos(lista)
+    }
+
+    // Cambio de estado: se guarda en cuanto el admin elige otro valor
+    tablaPedidos.addEventListener('change', async (evento) => {
+      const selector = evento.target.closest('select.estado-select')
+      if (!selector) return
+      selector.disabled = true
+      const { ok, data } = await apiFetch('/pedidos/' + selector.dataset.id + '/estado', {
+        method: 'PUT',
+        body: { estado: selector.value }
+      })
+      selector.disabled = false
+      if (!ok) {
+        selector.value = selector.dataset.anterior   // vuelve al estado anterior
+        mostrarMensaje(mensajePedidos, data.mensaje || 'No se pudo cambiar el estado', 'error')
+        return
+      }
+      selector.dataset.anterior = selector.value
+      mostrarMensaje(mensajePedidos, 'Estado actualizado a "' + selector.value + '"', 'ok')
+    })
+
     cargarProductos()
+    cargarPedidos()
   </script>
 </body>
 </html>
