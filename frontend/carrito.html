@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carrito - Tienda en línea</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    .carrito-contenedor { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .carrito-item { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #ddd; }
+    .carrito-item img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; background: #eee; }
+    .carrito-info { flex: 1; }
+    .carrito-info h3 { margin: 0 0 4px; font-size: 1rem; }
+    .carrito-cantidad input { width: 64px; padding: 6px; }
+    .carrito-subtotal { min-width: 110px; text-align: right; font-weight: bold; }
+    .carrito-total { text-align: right; font-size: 1.4rem; margin: 20px 0; }
+    .carrito-acciones { display: flex; gap: 12px; justify-content: flex-end; }
+    .mensaje { padding: 12px; border-radius: 8px; margin: 16px 0; }
+    .mensaje.error { background: #fdecea; color: #b71c1c; }
+    .mensaje.exito { background: #e8f5e9; color: #1b5e20; }
+    .oculto { display: none; }
+  </style>
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="carrito-contenedor">
+    <h1>Mi carrito</h1>
+
+    <div id="mensaje" class="mensaje oculto"></div>
+    <div id="lista-carrito"></div>
+
+    <div id="resumen" class="oculto">
+      <p class="carrito-total">Total: <strong id="total">RD$ 0</strong></p>
+      <div class="carrito-acciones">
+        <button id="btn-vaciar" type="button">Vaciar carrito</button>
+        <button id="btn-pedido" type="button">Realizar pedido</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/auth.js"></script>
+  <script>
+    // Solo entra quien tenga sesión iniciada
+    requerirSesion()
+
+    const listaCarrito = document.getElementById('lista-carrito')
+    const resumen = document.getElementById('resumen')
+    const totalEl = document.getElementById('total')
+    const mensajeEl = document.getElementById('mensaje')
+    const btnPedido = document.getElementById('btn-pedido')
+    const btnVaciar = document.getElementById('btn-vaciar')
+
+    // ---------- Carrito en localStorage (clave "carrito") ----------
+    const leerCarrito = () => {
+      try {
+        const datos = JSON.parse(localStorage.getItem('carrito'))
+        return Array.isArray(datos) ? datos : []
+      } catch (error) {
+        return []
+      }
+    }
+
+    const guardarCarrito = (carrito) => {
+      localStorage.setItem('carrito', JSON.stringify(carrito))
+    }
+
+    // ---------- Utilidades ----------
+    const formatoPrecio = (n) => 'RD$ ' + Number(n).toLocaleString('es-DO')
+
+    // Evita que un texto raro se interprete como HTML
+    const escapar = (texto) => String(texto)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+    const urlImagen = (imagen) => {
+      if (!imagen) return ''
+      return imagen.startsWith('http') ? imagen : API_URL + '/' + imagen
+    }
+
+    const mostrarMensaje = (texto, tipo) => {
+      mensajeEl.textContent = texto
+      mensajeEl.className = 'mensaje ' + tipo
+    }
+
+    const ocultarMensaje = () => {
+      mensajeEl.className = 'mensaje oculto'
+    }
+
+    // ---------- Dibujar el carrito ----------
+    const dibujar = () => {
+      const carrito = leerCarrito()
+
+      if (carrito.length === 0) {
+        listaCarrito.innerHTML = '<p>Tu carrito está vacío. <a href="index.html">Ver el catálogo</a></p>'
+        resumen.classList.add('oculto')
+        return
+      }
+
+      let total = 0
+      listaCarrito.innerHTML = carrito.map((item, i) => {
+        const subtotal = item.precio * item.cantidad
+        total += subtotal
+        return `
+          <div class="carrito-item">
+            <img src="${escapar(urlImagen(item.imagen))}" alt="${escapar(item.nombre)}" onerror="this.style.visibility='hidden'">
+            <div class="carrito-info">
+              <h3>${escapar(item.nombre)}</h3>
+              <span>${formatoPrecio(item.precio)} c/u</span>
+            </div>
+            <div class="carrito-cantidad">
+              <input type="number" min="1" step="1" value="${item.cantidad}" data-indice="${i}" class="input-cantidad">
+            </div>
+            <div class="carrito-subtotal">${formatoPrecio(subtotal)}</div>
+            <button type="button" class="btn-quitar" data-indice="${i}">Quitar</button>
+          </div>`
+      }).join('')
+
+      totalEl.textContent = formatoPrecio(total)
+      resumen.classList.remove('oculto')
+    }
+
+    // ---------- Cambiar cantidad y quitar productos ----------
+    listaCarrito.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('input-cantidad')) return
+      const carrito = leerCarrito()
+      const i = Number(e.target.dataset.indice)
+      const cantidad = Number(e.target.value)
+
+      if (Number.isInteger(cantidad) && cantidad >= 1) {
+        carrito[i].cantidad = cantidad
+        guardarCarrito(carrito)
+      }
+      ocultarMensaje()
+      dibujar()
+    })
+
+    listaCarrito.addEventListener('click', (e) => {
+      if (!e.target.classList.contains('btn-quitar')) return
+      const carrito = leerCarrito()
+      carrito.splice(Number(e.target.dataset.indice), 1)
+      guardarCarrito(carrito)
+      ocultarMensaje()
+      dibujar()
+    })
+
+    btnVaciar.addEventListener('click', () => {
+      guardarCarrito([])
+      ocultarMensaje()
+      dibujar()
+    })
+
+    // ---------- Realizar el pedido ----------
+    btnPedido.addEventListener('click', async () => {
+      const carrito = leerCarrito()
+      if (carrito.length === 0) return
+
+      // Solo mandamos id y cantidad: el precio lo calcula el backend
+      const items = carrito.map((item) => ({
+        productoId: item.productoId,
+        cantidad: item.cantidad
+      }))
+
+      btnPedido.disabled = true
+      btnPedido.textContent = 'Enviando...'
+
+      const { ok, data } = await apiFetch('/pedidos', {
+        method: 'POST',
+        body: { items }
+      })
+
+      btnPedido.disabled = false
+      btnPedido.textContent = 'Realizar pedido'
+
+      if (ok) {
+        guardarCarrito([]) // pedido exitoso: se vacía el carrito
+        dibujar()
+        mostrarMensaje('¡Pedido realizado con éxito! Puedes verlo en "Mis pedidos".', 'exito')
+      } else {
+        mostrarMensaje(data.mensaje || 'No se pudo realizar el pedido', 'error')
+      }
+    })
+
+    dibujar()
+  </script>
+</body>
+</html>

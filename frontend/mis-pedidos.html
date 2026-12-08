@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis pedidos - Tienda en línea</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    .pedidos-contenedor { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .pedido { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #fff; }
+    .pedido-cabecera { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .pedido-fecha { color: #555; }
+    .estado { padding: 4px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: bold; text-transform: capitalize; }
+    .estado.pendiente { background: #fff3cd; color: #7a5b00; }
+    .estado.enviado { background: #d9ecff; color: #0b4f8a; }
+    .estado.entregado { background: #e8f5e9; color: #1b5e20; }
+    .pedido-productos { list-style: none; margin: 0; padding: 0; }
+    .pedido-productos li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e3e3e3; }
+    .pedido-total { text-align: right; font-size: 1.1rem; margin-top: 10px; }
+    .mensaje { padding: 12px; border-radius: 8px; margin: 16px 0; background: #fdecea; color: #b71c1c; }
+  </style>
+</head>
+<body>
+  <header id="nav"></header>
+
+  <main class="pedidos-contenedor">
+    <h1>Mis pedidos</h1>
+    <div id="lista-pedidos"><p>Cargando...</p></div>
+  </main>
+
+  <script src="js/auth.js"></script>
+  <script>
+    // Solo entra quien tenga sesión iniciada
+    requerirSesion()
+
+    const lista = document.getElementById('lista-pedidos')
+
+    const formatoPrecio = (n) => 'RD$ ' + Number(n).toLocaleString('es-DO')
+
+    // Evita que un texto raro se interprete como HTML
+    const escapar = (texto) => String(texto)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+    const formatoFecha = (fecha) => new Date(fecha).toLocaleString('es-DO', {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    })
+
+    const dibujarPedido = (pedido) => {
+      const productos = pedido.items.map((item) => `
+        <li>
+          <span>${escapar(item.nombre)} × ${item.cantidad}</span>
+          <span>${formatoPrecio(item.precio * item.cantidad)}</span>
+        </li>`).join('')
+
+      return `
+        <article class="pedido">
+          <div class="pedido-cabecera">
+            <span class="pedido-fecha">${formatoFecha(pedido.fecha)}</span>
+            <span class="estado ${escapar(pedido.estado)}">${escapar(pedido.estado)}</span>
+          </div>
+          <ul class="pedido-productos">${productos}</ul>
+          <p class="pedido-total">Total: <strong>${formatoPrecio(pedido.total)}</strong></p>
+        </article>`
+    }
+
+    const cargarPedidos = async () => {
+      const { ok, data } = await apiFetch('/pedidos/mis-pedidos')
+
+      if (!ok) {
+        lista.innerHTML = `<div class="mensaje">${escapar(data.mensaje || 'No se pudieron cargar tus pedidos')}</div>`
+        return
+      }
+
+      if (data.length === 0) {
+        lista.innerHTML = '<p>Todavía no has hecho pedidos. <a href="index.html">Ver el catálogo</a></p>'
+        return
+      }
+
+      lista.innerHTML = data.map(dibujarPedido).join('')
+    }
+
+    cargarPedidos()
+  </script>
+</body>
+</html>
